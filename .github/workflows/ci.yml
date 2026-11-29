@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  pipeline:
+    uses: michellezengau/platform-workflows/.github/workflows/python-service.yml@v1
+    permissions:                 # the most the platform pipeline may use
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    with:
+      python-versions: '["3.11", "3.12", "3.13"]'
+
+  deploy-dev:
+    if: github.ref == 'refs/heads/main'
+    needs: pipeline
+    uses: michellezengau/platform-workflows/.github/workflows/deploy.yml@v1
+    permissions: { contents: read, packages: read, attestations: read }
+    with:
+      environment: dev
+      digest: ${{ needs.pipeline.outputs.digest }}
+
+  deploy-staging:
+    if: github.ref == 'refs/heads/main'
+    needs: [pipeline, deploy-dev]
+    uses: michellezengau/platform-workflows/.github/workflows/deploy.yml@v1
+    permissions: { contents: read, packages: read, attestations: read }
+    with:
+      environment: staging
+      digest: ${{ needs.pipeline.outputs.digest }}
+
+  deploy-prod:
+    if: github.ref == 'refs/heads/main'
+    needs: [pipeline, deploy-staging]
+    uses: michellezengau/platform-workflows/.github/workflows/deploy.yml@v1
+    permissions: { contents: read, packages: read, attestations: read }
+    with:
+      environment: prod
+      digest: ${{ needs.pipeline.outputs.digest }}
